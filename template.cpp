@@ -27,7 +27,6 @@
 #include <vector>
 #include <cctype>
 
-
 using namespace std;
 
 using ll = long long;
@@ -76,8 +75,11 @@ vl primes = {2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89
 #define rreps(i,s,n) for (int i=(int)(s)-1; i >= (int)(n); i--)
 #define each(x,a) for(auto&& x:(a))
 #define eachs(x,y,a,i) for (auto& [x,y]:a[i])
+#define siz(x) (int)(x).size()
 #define all(x) (x).begin(),(x).end()
 #define rall(x) (x).rbegin(),(x).rend()
+#define faster() ios::sync_with_stdio(false); cin.tie(nullptr);
+    
 
 template<class T>
 bool chmin(T& a,const T& b){
@@ -273,6 +275,19 @@ bool is_prime(ll n){
         if(n%i==0) return false;
     }
     return true;
+}
+
+u128 floor_sum(u128 n,u128 m,u128 a,u128 b){
+    u128 ans = 0;
+    while (true){
+        if (a>=m){ans += n*(n-1)/2*(a/m); a %= m;}
+        if (b>=m){ans += n*(b/m); b %= m;}
+        u128 y = a*n+b;
+        if (y<m) break;
+        n = y/m; b = y%m;
+        swap(m,a);
+    }
+    return ans;
 }
 
 template<class T>
@@ -557,7 +572,7 @@ struct LazySegTree{
     int n,size,log;
     vector<T> data,lazy;
     function<T(T,T)> op;
-    function<T(T,int)> mapping;
+    function<T(T,T)> mapping;
     function<T(T,T)> composition;
     T e,id;
 
@@ -566,7 +581,7 @@ struct LazySegTree{
         T e,
         T id,
         function<T(T,T)> op,
-        function<T(T,int)> mapping,
+        function<T(T,T)> mapping,
         function<T(T,T)> composition
     ):e(e),id(id),op(op),mapping(mapping),composition(composition){
         size=1;
@@ -910,6 +925,117 @@ struct TwoSAT{
     }
 };
 
+//https://qiita.com/izu_nori/items/17efc243468b1e1bd2b0
+template <typename T>
+constexpr T powMod(T p, T n, T m) {
+    T res = 1;
+    while (n) {
+        if (n & 1)
+            res = (res * p) % m;
+        p = (p * p) % m;
+        n >>= 1;
+    }
+    return (res + m) % m;
+}
+
+template <typename T>
+const int bitLength(T i) {
+    int res = 0;
+    while (i) {
+        i >>= 1;
+        res++;
+    }
+    return res;
+}
+
+constexpr ll NTT_MOD = 998244353;
+constexpr ll NTT_K = 5;
+constexpr ll NTT_M = 25;
+constexpr ll NTT_ROOT = 17;
+
+class NTT{
+public:
+    vector<ll> ws=vector<ll>(NTT_M+1);
+    vector<ll> iws=vector<ll>(NTT_M+1);
+
+    NTT(){
+        for(ll i=0;i<=NTT_M;i++){
+            ws[i]=powMod(NTT_ROOT,1LL<<(NTT_M-i),NTT_MOD);
+            iws[i]=powMod(ws[i],NTT_MOD-2,NTT_MOD);
+        }
+    }
+
+    void ntt(vector<ll>& A){
+        int n=A.size();
+        if(n<=1) return;
+        assert((n&(n-1))==0);
+        assert(n<=(1LL<<NTT_M));
+
+        int k=bitLength(n-1);
+        int r=1<<(k-1);
+
+        for(int m=k;m>0;m--){
+            for(int l=0;l<n;l+=2*r){
+                ll wi=1;
+                for(int i=0;i<r;i++){
+                    ll x=A[l+i],y=A[l+i+r];
+                    A[l+i]=(x+y)%NTT_MOD;
+                    A[l+i+r]=((x-y+NTT_MOD)%NTT_MOD)*wi%NTT_MOD;
+                    wi=wi*ws[m]%NTT_MOD;
+                }
+            }
+            r>>=1;
+        }
+    }
+
+    void intt(vector<ll>& A){
+        int n=A.size();
+        if(n<=1) return;
+        assert((n&(n-1))==0);
+        assert(n<=(1LL<<NTT_M));
+
+        int k=bitLength(n-1);
+        int r=1;
+
+        for(int m=1;m<=k;m++){
+            for(int l=0;l<n;l+=2*r){
+                ll wi=1;
+                for(int i=0;i<r;i++){
+                    ll x=A[l+i],y=A[l+i+r]*wi%NTT_MOD;
+                    A[l+i]=(x+y)%NTT_MOD;
+                    A[l+i+r]=(x-y+NTT_MOD)%NTT_MOD;
+                    wi=wi*iws[m]%NTT_MOD;
+                }
+            }
+            r<<=1;
+        }
+
+        ll ni=powMod((ll)n,NTT_MOD-2,NTT_MOD);
+        for(auto& x:A) x=x*ni%NTT_MOD;
+    }
+
+    vector<ll> polymul(vector<ll> f,vector<ll> g){
+        if(f.empty()||g.empty()) return {};
+        int m=(int)f.size()+(int)g.size()-1;
+        int n=1;
+        while(n<m) n<<=1;
+        assert(n<=(1LL<<NTT_M));
+
+        for(auto& x:f) x=(x%NTT_MOD+NTT_MOD)%NTT_MOD;
+        for(auto& x:g) x=(x%NTT_MOD+NTT_MOD)%NTT_MOD;
+        f.resize(n,0);
+        g.resize(n,0);
+
+        ntt(f);
+        ntt(g);
+        for(int i=0;i<n;i++) f[i]=f[i]*g[i]%NTT_MOD;
+        intt(f);
+        f.resize(m);
+        return f;
+    }
+};
+
+
 /*
 template<class T>
 struct Matrix{
@@ -988,8 +1114,429 @@ T hungarian(Matrix< T > &A) {
   return -V[0];
 }
 
-int main(){
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    
+// Mo's Algorithm
+// Queries are half-open intervals [l, r).
+struct Mo {
+    int n;
+    vector<pair<int,int>> lr;
+    vector<int> ord;
+
+    Mo(int n) : n(n) {}
+
+    void add_query(int l, int r) {
+        assert(0 <= l && l <= r && r <= n);
+        lr.emplace_back(l, r);
+        ord.push_back((int)ord.size());
+    }
+
+    template<class AL, class AR, class DL, class DR, class OUT>
+    void build(AL add_left, AR add_right,
+               DL del_left, DR del_right, OUT out) {
+        int q = (int)ord.size();
+        if(q == 0) return;
+
+        int width = max(1, (int)(n / sqrt((double)q)));
+
+        sort(all(ord), [&](int a, int b) {
+            int x = lr[a].first / width;
+            int y = lr[b].first / width;
+
+            if(x != y) return x < y;
+
+            if(lr[a].second != lr[b].second) {
+                return (x & 1)
+                    ? lr[a].second < lr[b].second
+                    : lr[a].second > lr[b].second;
+            }
+
+            return a < b;
+        });
+
+        int l = 0, r = 0;
+
+        for(int idx : ord) {
+            int nl = lr[idx].first;
+            int nr = lr[idx].second;
+
+            while(l > nl) add_left(--l);
+            while(r < nr) add_right(r++);
+            while(l < nl) del_left(l++);
+            while(r > nr) del_right(--r);
+
+            out(idx);
+        }
+    }
+};
+
+// Li Chao Tree
+// Minimum of linear functions on compressed coordinates.
+struct Line {
+    ll a, b;
+
+    ll get(ll x) const {
+        return (ll)((i128)a * x + b);
+    }
+};
+
+struct LiChaoTree {
+    int n;
+    vector<ll> xs;
+    vector<Line> dat;
+    vector<bool> used;
+
+    LiChaoTree(vector<ll> x) {
+        xs = move(x);
+        sort(all(xs));
+        xs.erase(unique(all(xs)), xs.end());
+
+        n = (int)xs.size();
+
+        dat.resize(4 * max(1, n));
+        used.assign(4 * max(1, n), false);
+    }
+
+    void add_line(Line f, int k, int l, int r) {
+        if(!used[k]) {
+            dat[k] = f;
+            used[k] = true;
+            return;
+        }
+
+        int m = (l + r) / 2;
+
+        bool lef = f.get(xs[l]) < dat[k].get(xs[l]);
+        bool mid = f.get(xs[m]) < dat[k].get(xs[m]);
+
+        if(mid) swap(f, dat[k]);
+
+        if(r - l == 1) return;
+
+        if(lef != mid) add_line(f, 2 * k, l, m);
+        else add_line(f, 2 * k + 1, m, r);
+    }
+
+    void add_line(ll a, ll b) {
+        assert(n > 0);
+        add_line({a, b}, 1, 0, n);
+    }
+
+    ll query_idx(int i, int k, int l, int r) const {
+        ll res = used[k] ? dat[k].get(xs[i]) : LINF;
+
+        if(r - l == 1) return res;
+
+        int m = (l + r) / 2;
+
+        if(i < m) return min(res, query_idx(i, 2 * k, l, m));
+        return min(res, query_idx(i, 2 * k + 1, m, r));
+    }
+
+    ll query(ll x) const {
+        assert(n > 0);
+
+        int i = lower_bound(all(xs), x) - xs.begin();
+        assert(i < n && xs[i] == x);
+
+        return query_idx(i, 1, 0, n);
+    }
+};
+
+// Heavy-Light Decomposition
+// path_query callback: f(l, r, reversed)
+// Interval is [l, r). reversed=true means reverse order.
+struct HLD {
+    int n, timer;
+    Graph g;
+    vi sz, in, out, head, rev, par, dep, heavy;
+
+    HLD(int n) :
+        n(n), timer(0), g(n), sz(n), in(n), out(n),
+        head(n), rev(n), par(n, -1), dep(n), heavy(n, -1) {}
+
+    void add_edge(int u, int v) {
+        g[u].push_back(v);
+        g[v].push_back(u);
+    }
+
+    void build(int root = 0) {
+        timer = 0;
+
+        vi order = {root};
+
+        for(int i = 0; i < (int)order.size(); i++) {
+            int v = order[i];
+
+            for(int u : g[v]) {
+                if(u == par[v]) continue;
+
+                par[u] = v;
+                dep[u] = dep[v] + 1;
+                order.push_back(u);
+            }
+        }
+
+        // Calculate subtree sizes and heavy children.
+        rrep(i, order.size()) {
+            int v = order[i];
+
+            sz[v] = 1;
+            heavy[v] = -1;
+
+            for(int u : g[v]) {
+                if(par[u] != v) continue;
+
+                sz[v] += sz[u];
+
+                if(heavy[v] == -1 || sz[u] > sz[heavy[v]]) {
+                    heavy[v] = u;
+                }
+            }
+        }
+
+        // Heavy-first traversal without recursion.
+        vector<pair<int,int>> st;
+        st.emplace_back(root, root);
+
+        while(!st.empty()) {
+            auto [start, h] = st.back();
+            st.pop_back();
+
+            for(int v = start; v != -1; v = heavy[v]) {
+                head[v] = h;
+                in[v] = timer;
+                rev[timer++] = v;
+
+                for(int u : g[v]) {
+                    if(par[u] == v && u != heavy[v]) {
+                        st.emplace_back(u, u);
+                    }
+                }
+            }
+        }
+
+        rep(v, n) out[v] = in[v] + sz[v];
+    }
+
+    int lca(int u, int v) const {
+        while(head[u] != head[v]) {
+            if(dep[head[u]] > dep[head[v]]) {
+                u = par[head[u]];
+            } else {
+                v = par[head[v]];
+            }
+        }
+
+        return dep[u] < dep[v] ? u : v;
+    }
+
+    // Subtree of v corresponds to [in[v], out[v]).
+    pair<int,int> subtree(int v) const {
+        return {in[v], out[v]};
+    }
+
+    // Calls f(l, r, reversed) for each segment on path u -> v.
+    template<class F>
+    void path_query(int u, int v, F f) const {
+        vector<tuple<int,int,bool>> left, right;
+
+        while(head[u] != head[v]) {
+            if(dep[head[u]] >= dep[head[v]]) {
+                left.emplace_back(in[head[u]], in[u] + 1, true);
+                u = par[head[u]];
+            } else {
+                right.emplace_back(in[head[v]], in[v] + 1, false);
+                v = par[head[v]];
+            }
+        }
+
+        if(dep[u] >= dep[v]) {
+            left.emplace_back(in[v], in[u] + 1, true);
+        } else {
+            right.emplace_back(in[u], in[v] + 1, false);
+        }
+
+        for(auto [l, r, rev] : left) f(l, r, rev);
+
+        for(auto it = right.rbegin(); it != right.rend(); ++it) {
+            auto [l, r, rev] = *it;
+            f(l, r, rev);
+        }
+    }
+};
+
+// Min Cost Flow (Primal-Dual)
+// Supports negative initial edge costs,
+// provided there is no reachable negative-cost cycle.
+struct MinCostFlow {
+    struct Edge {
+        int to, rev;
+        ll cap, cost;
+    };
+
+    int n;
+    vector<vector<Edge>> g;
+
+    MinCostFlow(int n) : n(n), g(n) {}
+
+    void add_edge(int from, int to, ll cap, ll cost) {
+        Edge f = {to, (int)g[to].size(), cap, cost};
+        Edge r = {from, (int)g[from].size(), 0, -cost};
+
+        g[from].push_back(f);
+        g[to].push_back(r);
+    }
+
+    // Returns {actual_flow, minimum_cost}.
+    // Sends at most max_flow units.
+    pll min_cost_flow(int s, int t, ll max_flow = LINF) {
+        vl h(n, LINF), dist(n);
+        vi prevv(n), preve(n);
+
+        // Initial potentials by Bellman-Ford.
+        h[s] = 0;
+
+        rep(iter, n - 1) {
+            bool update = false;
+
+            rep(v, n) {
+                if(h[v] == LINF) continue;
+
+                for(const auto& e : g[v]) {
+                    if(e.cap <= 0) continue;
+
+                    if(chmin(h[e.to], h[v] + e.cost)) {
+                        update = true;
+                    }
+                }
+            }
+
+            if(!update) break;
+        }
+
+        rep(v, n) {
+            if(h[v] == LINF) h[v] = 0;
+        }
+
+        ll flow = 0;
+        ll cost = 0;
+
+        while(flow < max_flow) {
+            fill(all(dist), LINF);
+
+            priority_queue<pll, vector<pll>, greater<pll>> pq;
+
+            dist[s] = 0;
+            pq.push({0, s});
+
+            // Dijkstra with reduced costs.
+            while(!pq.empty()) {
+                auto [d, v] = pq.top();
+                pq.pop();
+
+                if(d != dist[v]) continue;
+
+                rep(i, (int)g[v].size()) {
+                    const auto& e = g[v][i];
+
+                    if(e.cap <= 0) continue;
+
+                    ll nd = d + e.cost + h[v] - h[e.to];
+
+                    if(chmin(dist[e.to], nd)) {
+                        prevv[e.to] = v;
+                        preve[e.to] = i;
+                        pq.push({nd, e.to});
+                    }
+                }
+            }
+
+            if(dist[t] == LINF) break;
+
+            rep(v, n) {
+                if(dist[v] != LINF) h[v] += dist[v];
+            }
+
+            ll add = max_flow - flow;
+
+            for(int v = t; v != s; v = prevv[v]) {
+                add = min(add, g[prevv[v]][preve[v]].cap);
+            }
+
+            flow += add;
+            cost += add * (h[t] - h[s]);
+
+            for(int v = t; v != s; v = prevv[v]) {
+                Edge& e = g[prevv[v]][preve[v]];
+
+                e.cap -= add;
+                g[v][e.rev].cap += add;
+            }
+        }
+
+        return {flow, cost};
+    }
+};
+
+pair<vi,vi> manacher(const string& s){
+    int n=siz(s);
+    vi d1(n),d2(n);
+    for(int i=0,l=0,r=-1;i<n;i++){
+        int k=(i>r?1:min(d1[l+r-i],r-i+1));
+        while(i-k>=0&&i+k<n&&s[i-k]==s[i+k]) k++;
+        d1[i]=k;
+        if(i+k-1>r){
+            l=i-k+1;
+            r=i+k-1;
+        }
+    }
+    for(int i=0,l=0,r=-1;i<n;i++){
+        int k=(i>r?0:min(d2[l+r-i+1],r-i+1));
+        while(i-k-1>=0&&i+k<n&&s[i-k-1]==s[i+k]) k++;
+        d2[i]=k;
+        if(i+k-1>r){
+            l=i-k;
+            r=i+k-1;
+        }
+    }
+    return {d1,d2};
 }
+
+// std::cout << std::fixed << std::setprecision(2) << d << std::endl;
+
+// https://kmyk.github.io/competitive-programming-library/string/longest_common_prefix.hpp.html
+struct LCP{
+    int n; vi rk; vvi t;
+    LCP(const vi& s):n(siz(s)){
+        vi sa(n+1),r(n+1),nx(n+1);
+        rep(i,n+1){sa[i]=i;r[i]=i<n?s[i]:-1;}
+        for(int k=1;k<=n;k<<=1){
+            auto key=[&](int i){return pii(r[i],i+k<=n?r[i+k]:-1);};
+            sort(all(sa),[&](int a,int b){return key(a)<key(b);});
+            nx[sa[0]]=0;
+            reps(i,1,n+1) nx[sa[i]]=nx[sa[i-1]]+(key(sa[i-1])<key(sa[i]));
+            r.swap(nx);
+            if(r[sa[n]]==n) break;
+        }
+        rk=r;
+        vi l(n); int h=0;
+        rep(i,n){
+            int j=sa[rk[i]-1];
+            if(h>0) h--;
+            while(j+h<n&&i+h<n&&s[j+h]==s[i+h]) h++;
+            l[rk[i]-1]=h;
+        }
+        t={l};
+        for(int k=0;(2<<k)<=n;k++){
+            vi nw(n);
+            rep(i,n) nw[i]=i+(1<<k)<n?min(t[k][i],t[k][i+(1<<k)]):t[k][i];
+            t.push_back(nw);
+        }
+    }
+    int get(int i,int j) const{
+        if(i==j) return n-i;
+        int l=rk[i],r=rk[j];
+        if(l>r) swap(l,r);
+        int k=31-__builtin_clz(r-l);
+        return min(t[k][l],t[k][r-(1<<k)]);
+    }
+};
