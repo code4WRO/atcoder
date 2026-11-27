@@ -33,8 +33,10 @@ template<class T> using v = vector<T>;
 #define all(A) (A).begin(),(A).end()
 template<class T> bool chmin(T& a,const T& b){if(a>b){a=b;return true;}return false;}
 template<class T> bool chmax(T& a,const T& b){if(a<b){a=b;return true;}return false;}
+#define faster() ios::sync_with_stdio(false); cin.tie(nullptr);
 
 int main(){
-
+    faster();
+    
     return 0;
 }
